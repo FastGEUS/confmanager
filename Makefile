@@ -46,3 +46,29 @@ verify:
 	$(PYTHON) -m compileall -q app
 	$(MAKE) quality
 	$(MAKE) test
+
+COMPOSE = docker compose --env-file container.env -f compose.yaml
+.PHONY: container-init up down container-config container-check container-backup
+container-init:
+	python3 scripts/containers.py init
+
+up: container-init
+	$(COMPOSE) build migrate
+	$(COMPOSE) up -d --no-build --wait --wait-timeout 120
+
+down:
+	$(COMPOSE) down
+
+container-config:
+	python3 scripts/containers.py config
+
+container-check:
+	python3 scripts/containers.py check
+
+container-backup:
+	@mkdir -p backups
+	@umask 077; set -C; $(COMPOSE) exec -T db pg_dump -U confapp -Fc conference > "$(DUMP)"
+
+.PHONY: container-restore
+container-restore:
+	@bash scripts/restore.sh "$(DUMP)"

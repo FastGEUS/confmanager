@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -21,13 +22,21 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    init_db()
+    if os.getenv("MIGRATE_ON_START", "1") == "1":
+        init_db()
     yield
 
 
 app = FastAPI(title="ConfManager", version=APP_VERSION, lifespan=lifespan)
 app.include_router(web_router)
 app.mount("/static", StaticFiles(directory=str(APP_ROOT / "static")), name="static")
+
+
+@app.middleware("http")
+async def instance_header(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Instance"] = os.getenv("INSTANCE_ID", "local")
+    return response
 
 
 @app.exception_handler(SQLAlchemyError)
