@@ -13,9 +13,9 @@ os.chdir(ROOT)
 
 
 def run(*args, capture=False, **kwargs):
-    result = subprocess.run(
-        args, check=True, timeout=600, stdout=subprocess.PIPE if capture else None, **kwargs
-    )
+    if capture:
+        kwargs["stdout"] = subprocess.PIPE
+    result = subprocess.run(args, check=True, timeout=600, **kwargs)
     if capture:
         return result.stdout.decode().strip()
 
