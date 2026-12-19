@@ -1,0 +1,33 @@
+name: Контроль файлов приёмки
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const args = {...context.repo, pull_number: context.issue.number}
+            const files = await github.paginate(github.rest.pulls.listFiles, args)
+            if (files.length !== context.payload.pull_request.changed_files) core.setFailed("Неполный список")
+            const protectedPath = /^(tests\/|\.github\/|ci\/|scripts\/|infra\/|monitor\/|deploy\/|app\/migrations\/|Makefile|pyproject\.toml|requirements|constraints|Dockerfile|compose|\.dockerignore|\.gitattributes)/
+            const critical = files.filter(f => [f.filename,f.previous_filename].some(p => p && protectedPath.test(p)))
+            for (const f of critical) core.info(JSON.stringify(f.filename))
+            core.setOutput("review", critical.length ? "yes" : "no")
+        id: changes
+      - id: result
+        run: echo "review=${{ steps.changes.outputs.review }}" >> "$GITHUB_OUTPUT"
+    outputs:
+      review: ${{ steps.result.outputs.review }}
+  approval:
+    needs: guard
+    if: needs.guard.outputs.review == 'yes'
+    environment: critical-review
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Принята ревизия ${{ github.event.pull_request.head.sha }}"

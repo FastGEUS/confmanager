@@ -1,0 +1,97 @@
+name: ConfManager
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pip
+          key: pip-linux-312-${{ hashFiles('requirements*.txt', 'constraints.txt') }}
+      - name: Подготовка Docker-in-Docker
+        run: |
+          mkdir -p .cache/pip reports
+          docker run -d --privileged --name lab-ci -e DOCKER_TLS_CERTDIR="" \
+            -v "$PWD:/work" -w /work docker:28.3.3-dind@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1 \
+            dockerd --host=unix:///var/run/docker.sock
+          timeout 90 bash -c 'until docker exec lab-ci docker info >/dev/null 2>&1; do sleep 2; done'
+          docker exec lab-ci apk add --no-cache make python3 bash docker-cli-compose
+          docker exec lab-ci docker compose version
+          docker exec lab-ci sh ci/run.sh setup
+      - name: Форматирование и статический анализ
+        run: docker exec lab-ci sh ci/run.sh quality
+      - name: Тесты и покрытие
+        run: docker exec lab-ci sh ci/run.sh test
+      - name: Миграции
+        run: docker exec lab-ci sh ci/run.sh migrate
+      - name: Резервное копирование и восстановление
+        run: docker exec lab-ci sh ci/run.sh backup
+      - name: Секреты и зависимости
+        run: docker exec lab-ci sh ci/run.sh security
+      - name: Проверка контейнеров
+        run: docker exec lab-ci make container-check
+      - name: Сборка и анализ образа
+        run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh build
+      - name: Публикация в тестовый registry
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh publish
+      - name: Сохранить проверенный образ
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GHCR_ENABLED == 'true'
+        run: docker cp lab-ci:/tmp/image.tar image.tar
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GHCR_ENABLED == 'true'
+        with:
+          name: verified-image
+          path: image.tar
+          retention-days: 1
+          if-no-files-found: error
+      - name: Отчёты
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/
+          if-no-files-found: warn
+      - name: Остановка окружения
+        if: always()
+        run: docker rm -f lab-ci
+  registry:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GHCR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: registry
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-image
+      - id: push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker run -d --privileged --name publisher -v "$PWD:/input:ro" -e DOCKER_TLS_CERTDIR="" docker:28.3.3-dind@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1 dockerd --host=unix:///var/run/docker.sock
+          trap 'docker rm -f publisher' EXIT
+          timeout 90 bash -c 'until docker exec publisher docker info >/dev/null 2>&1; do sleep 2; done'
+          d() { docker exec publisher docker "$@"; }
+          d load -i /input/image.tar
+          dest=ghcr.io/fastgeus/confmanager
+          d tag "127.0.0.1:5000/confmanager:$GITHUB_SHA" "$dest:$GITHUB_SHA"
+          printf '%s' "$TOKEN" | docker exec -i publisher docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          d push "$dest:$GITHUB_SHA" | tee push.log
+          digest=$(awk '/digest: sha256:/{print $3}' push.log)
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$dest:$GITHUB_SHA@$digest" >> "$GITHUB_STEP_SUMMARY"
