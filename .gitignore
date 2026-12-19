@@ -15,3 +15,5 @@ reports/
 backups/
 *.dump
 container.env
+.release.*
+.delivery.lock

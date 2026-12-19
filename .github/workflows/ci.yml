@@ -100,3 +100,16 @@ jobs:
           [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$dest:$GITHUB_SHA@$digest" >> "$GITHUB_STEP_SUMMARY"
+  stage:
+    needs: registry
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.STAGE_ENABLED == 'true'
+    runs-on:
+      group: confmanager-delivery
+    permissions: {}
+    environment: staging
+    concurrency: cmstage
+    timeout-minutes: 20
+    steps:
+      - env:
+          DIGEST: ${{ needs.registry.outputs.digest }}
+        run: cd /opt/cmstage && python3 -m scripts.release "$GITHUB_SHA" "$DIGEST"

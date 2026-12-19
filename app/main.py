@@ -61,7 +61,7 @@ def ready(db: Session = Depends(get_db)):
 
 @app.get("/version")
 def version():
-    return {"version": APP_VERSION}
+    return {"version": APP_VERSION, "revision": os.getenv("BUILD_REVISION", "local")}
 
 
 @app.post("/auth/login")
