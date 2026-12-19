@@ -42,6 +42,9 @@ jobs:
         run: docker exec lab-ci sh ci/run.sh negative
       - name: Проверка контейнеров
         run: docker exec lab-ci make container-check
+      - name: Проверка Ansible
+        run: |
+          docker exec lab-ci docker exec lr-tests sh -ec 'python -m venv /tmp/infra && . /tmp/infra/bin/activate && pip install ansible==11.6.0 ansible-core==2.18.6 && ansible-playbook -i infra/hosts.yml infra/site.yml --syntax-check'
       - name: Сборка и анализ образа
         if: github.event_name != 'push' || github.ref != 'refs/heads/feature/lr6-delivery'
         run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh build

@@ -1,0 +1,41 @@
+- name: Установить пакеты Ubuntu
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2, openssh-server, python3, ufw, acl, python3-requests]
+    update_cache: true
+    cache_valid_time: 3600
+- name: Включить службы
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [ssh, docker]
+- name: Отдельная учётная запись
+  ansible.builtin.user:
+    name: "{{ delivery }}"
+    groups: docker
+    append: true
+    password_lock: true
+    create_home: true
+- name: Разрешить ключ только из сети управления
+  ansible.posix.authorized_key:
+    user: "{{ delivery }}"
+    key: "{{ delivery_key }}"
+    key_options: 'restrict,from="{{ admin_address }}"'
+    exclusive: true
+- name: Проверить источник SSH до включения firewall
+  ansible.builtin.command: printenv SSH_CONNECTION
+  become: false
+  register: connection
+  changed_when: false
+  failed_when: connection.stdout.split() | first != admin_address
+- name: Разрешить SSH администратору
+  community.general.ufw:
+    rule: allow
+    from_ip: "{{ admin_address }}"
+    port: "22"
+    proto: tcp
+- name: Закрыть остальные входящие соединения
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    policy: deny
