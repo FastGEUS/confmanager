@@ -11,11 +11,11 @@ a { color: #185db3; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .panel { background: white; padding: 28px; border: 1px solid #d6dfe5; border-radius: 10px; }
 label { display: block; margin: 16px 0; font-size: 14px; font-weight: 600; }
-input { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #aebec9; border-radius: 5px; font: inherit; }
+input, textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; border: 1px solid #aebec9; border-radius: 5px; font: inherit; }
 button { padding: 11px 17px; background: #185db3; color: white; border: 0; border-radius: 5px; font: inherit; cursor: pointer; }
 button.secondary { background: #e4ebf2; color: #172936; }
 button:disabled { cursor: wait; opacity: 0.65; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #518edc; outline-offset: 3px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid #518edc; outline-offset: 3px; }
 small, .note, footer { color: #596c7a; font-size: 13px; line-height: 1.6; }
 small { display: block; margin-bottom: 18px; }
 #message { min-height: 24px; margin: 24px 0; }
@@ -35,3 +35,7 @@ td input { min-width: 110px; padding: 8px; }
 footer { margin-top: 44px; }
 [hidden] { display: none !important; }
 @media (max-width: 760px) { .columns { grid-template-columns: 1fr; } main { padding: 20px 14px; } .panel { padding: 20px; } h1 { font-size: 27px; } }
+
+textarea { min-height: 7em; resize: vertical; }
+td details { white-space: pre-wrap; overflow-wrap: anywhere; }
+summary { cursor: pointer; }

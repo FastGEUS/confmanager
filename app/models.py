@@ -1,14 +1,24 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base
 
 
 def utc_now():
-    # Preserve the initial schema: timestamps are stored as naive UTC values.
+    # Как и в первой версии, храним время в UTC без указания часового пояса.
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
@@ -46,7 +56,8 @@ class Application(Base):
     __tablename__ = "applications"
 
     id = Column(Integer, primary_key=True, index=True)
-    participant_id = Column(Integer, ForeignKey("participants.id"), nullable=False)
+    participant_id = Column(Integer, ForeignKey("participants.id"), nullable=False, index=True)
+    abstract = Column(Text, nullable=True)
     topic = Column(String, nullable=False)
     status = Column(Enum(ApplicationStatus), default=ApplicationStatus.NEW, nullable=False)
     submitted_at = Column(DateTime, default=utc_now)

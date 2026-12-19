@@ -1,5 +1,7 @@
-from importlib import import_module
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -27,7 +29,13 @@ def get_db():
         db.close()
 
 
+def migrate(target, revision="head"):
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
+    with target.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, revision)
+
+
 def init_db():
-    """LR1 creates its initial schema; versioned migrations follow in LR3."""
-    import_module("app.models")
-    Base.metadata.create_all(bind=engine)
+    migrate(engine)
