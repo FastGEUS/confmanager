@@ -19,11 +19,12 @@ jobs:
       - name: Подготовка Docker-in-Docker
         run: |
           mkdir -p .cache/pip reports
-          docker run -d --privileged --name lab-ci -e DOCKER_TLS_CERTDIR="" \
+          echo '{"features":{"containerd-snapshotter":true}}' > "$RUNNER_TEMP/ci-daemon.json"
+          docker run -d -v "$RUNNER_TEMP/ci-daemon.json:/etc/docker/daemon.json:ro" --privileged --name lab-ci -e DOCKER_TLS_CERTDIR="" \
             -v "$PWD:/work" -w /work docker:28.3.3-dind@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1 \
             dockerd --host=unix:///var/run/docker.sock
           timeout 90 bash -c 'until docker exec lab-ci docker info >/dev/null 2>&1; do sleep 2; done'
-          docker exec lab-ci apk add --no-cache make python3 bash docker-cli-compose
+          docker exec lab-ci apk add --no-cache make python3 bash
           docker exec lab-ci docker compose version
           docker exec lab-ci sh ci/run.sh setup
       - name: Форматирование и статический анализ
@@ -36,6 +37,8 @@ jobs:
         run: docker exec lab-ci sh ci/run.sh backup
       - name: Секреты и зависимости
         run: docker exec lab-ci sh ci/run.sh security
+      - name: Контрольная ошибка, синтетический секрет и запрет публикации
+        run: docker exec lab-ci sh ci/run.sh negative
       - name: Проверка контейнеров
         run: docker exec lab-ci make container-check
       - name: Сборка и анализ образа

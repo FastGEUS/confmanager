@@ -30,4 +30,7 @@ jobs:
     environment: critical-review
     runs-on: ubuntu-latest
     steps:
+      - name: Проверить настройку обязательного согласования
+        if: vars.CRITICAL_REVIEW_ENABLED != 'true'
+        run: exit 1
       - run: echo "Принята ревизия ${{ github.event.pull_request.head.sha }}"

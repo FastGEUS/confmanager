@@ -33,14 +33,26 @@ case "$1" in
     security)
         scan fs --scanners secret,vuln --skip-dirs .cache --skip-dirs reports --exit-code 1 --format json --output /reports/source.json .
         ;;
+    negative)
+        sh ci/negative.sh "$scanner"
+        ;;
     build)
         image="127.0.0.1:5000/confmanager:${REVISION:?}"
+        : > /tmp/verified-image
         docker build --build-arg REVISION="$REVISION" -t "$image" .
+        id=$(docker image inspect --format "{{.Id}}" "$image")
+        python3 scripts/check_release.py "$image" "$REVISION"
         docker save "$image" -o /tmp/image.tar
         docker run --rm -v /tmp/image.tar:/image.tar:ro -v /work/reports:/reports -v scan-cache:/root/.cache/ \
             "$scanner" image --input /image.tar --severity HIGH,CRITICAL --exit-code 1 --format json --output /reports/image.json
+        test "$id" = "$(docker image inspect --format "{{.Id}}" "$image")"
+        echo "$REVISION $id" > /tmp/verified-image
         ;;
     publish)
+        image="127.0.0.1:5000/confmanager:${REVISION:?}"
+        test -s /tmp/verified-image
+        id=$(docker image inspect --format "{{.Id}}" "$image")
+        test "$(cat /tmp/verified-image)" = "$REVISION $id"
         docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
         timeout 30 sh -c 'until wget -qO- http://127.0.0.1:5000/v2/; do sleep 1; done'
         docker push "127.0.0.1:5000/confmanager:${REVISION:?}"
