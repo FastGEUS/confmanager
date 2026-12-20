@@ -6,6 +6,7 @@ import pytest
 
 def test_release_version(client, monkeypatch):
     monkeypatch.setenv("BUILD_REVISION", "a" * 40)
+    assert client.get("/health").headers["X-Revision"] == "a" * 40
     assert client.get("/version").json() == {"version": "0.1.0", "revision": "a" * 40}
 
 
@@ -17,6 +18,7 @@ def delivery(tmp_path, monkeypatch):
     monkeypatch.setattr(release, "run", Mock())
     monkeypatch.setattr(release, "prepare", Mock())
     monkeypatch.setattr(release, "activate", Mock())
+    monkeypatch.setattr(release, "verify_local", Mock())
     with pytest.raises(RuntimeError):
         release.release(["rollback"])
     monkeypatch.setattr(release, "check_settings", Mock())
@@ -42,3 +44,24 @@ def test_delivery(delivery):
     delivery.release(b)
     delivery.release(["rollback"])
     delivery.activate.assert_called_with(*a)
+
+    assert delivery.prepare.call_count == 5
+
+
+def test_digest_and_schema(monkeypatch):
+    from scripts import release
+
+    sha = "a" * 40
+    digest = "sha256:" + "1" * 64
+    meta = {
+        "RepoDigests": [],
+        "Config": {
+            "Labels": {"org.opencontainers.image.revision": sha, "org.confmanager.schema": "004"}
+        },
+    }
+    monkeypatch.setattr(release, "run", lambda *args: json.dumps([meta]))
+    with pytest.raises(RuntimeError, match="digest"):
+        release.verify_local(sha, digest)
+    meta["RepoDigests"].append(release.validate(sha, digest))
+    with pytest.raises(RuntimeError, match="миграция"):
+        release.verify_local(sha, digest)

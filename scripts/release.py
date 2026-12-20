@@ -9,7 +9,7 @@ from pathlib import Path
 
 from scripts.smoke import check_record, request, require, submit, wait_ready
 
-REGISTRY = "ghcr.io/fastgeus/confmanager"
+REGISTRY = os.environ.get("CM_REGISTRY", "ghcr.io/fastgeus/confmanager")
 BASE = "http://127.0.0.1:18080"
 CURRENT = Path(".release.json")
 
@@ -21,6 +21,10 @@ def run(*args):
 def validate(sha, digest):
     require(re.fullmatch("[a-f0-9]{40}", sha), "Некорректный SHA")
     require(re.fullmatch("sha256:[a-f0-9]{64}", digest), "Некорректный digest")
+    require(
+        REGISTRY in {"ghcr.io/fastgeus/confmanager", "cm-registry:5000/confmanager"},
+        "Неизвестный registry",
+    )
     return f"{REGISTRY}@{digest}"
 
 
@@ -29,7 +33,12 @@ def prepare(sha, digest):
     tag = f"{REGISTRY}:{sha}"
     run("docker", "pull", tag)
     run("docker", "pull", image)
-    for ref in (tag, image):
+    verify_local(sha, digest, tag)
+
+
+def verify_local(sha, digest, *aliases):
+    image = validate(sha, digest)
+    for ref in (*aliases, image):
         info = json.loads(run("docker", "image", "inspect", ref))[0]
         require(image in info["RepoDigests"], "Тег и digest расходятся")
         labels = info["Config"]["Labels"]
@@ -42,16 +51,39 @@ def activate(sha, digest):
     dc = ["docker", "compose", "-p", "cmstage", "--env-file", "container.env", "-f", "compose.yaml"]
     run(*dc, "config", "-q")
     run(*dc, "up", "-d", "--no-build", "--wait", "--wait-timeout", "120")
+    schema = run(
+        *dc,
+        "exec",
+        "-T",
+        "db",
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "conference",
+        "-Atc",
+        "SELECT version_num FROM alembic_version",
+    )
+    require(schema == "003", "Неверная схема БД")
+    require(request(BASE, "/health")[1]["status"] == "ok", "Ошибка health")
     wait_ready(BASE, {"app1", "app2"})
     versions = [request(BASE, "/version") for _ in range(8)]
     require({name for name, _ in versions} == {"app1", "app2"}, "Нет второй реплики")
     require(all(v.get("revision") == sha for _, v in versions), "Другая версия")
+    print("Release health=ok ready=2 schema=003 revision=" + sha, flush=True)
     check_record(BASE, *submit(BASE))
+    print("Release scenario=ok", flush=True)
 
 
 def check_settings():
     env = Path("container.env")
-    require(env.is_file() and not env.stat().st_mode & 0o077, "Требуется container.env 0600")
+    require(
+        env.is_file() and not env.is_symlink() and env.stat().st_mode & 0o777 == 0o600,
+        "Требуется container.env 0600",
+    )
+    values = dict(line.split("=", 1) for line in env.read_text().splitlines() if "=" in line)
+    for name in ("APP_PASSWORD", "DB_ADMIN_PASSWORD", "JWT_SECRET"):
+        require(values.get(name, "").strip(), f"Отсутствует {name}")
 
 
 def release(args):
@@ -60,9 +92,13 @@ def release(args):
     target = state.get("previous") if args == ["rollback"] else args
     require(target and len(target) == 2, "Укажите SHA и digest или rollback")
     previous = state.get("current")
-    prepare(*target)
+    validate(*target)
+    if args == ["rollback"]:
+        verify_local(*target)
+    else:
+        prepare(*target)
     if previous:
-        run("docker", "image", "inspect", validate(*previous))
+        verify_local(*previous)
     try:
         activate(*target)
         if previous != target:

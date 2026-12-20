@@ -35,6 +35,7 @@ app.mount("/static", StaticFiles(directory=str(APP_ROOT / "static")), name="stat
 @app.middleware("http")
 async def instance_header(request: Request, call_next):
     response = await call_next(request)
+    response.headers["X-Revision"] = os.getenv("BUILD_REVISION", "local")
     response.headers["X-Instance"] = os.getenv("INSTANCE_ID", "local")
     return response
 
