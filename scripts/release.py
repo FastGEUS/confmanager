@@ -22,7 +22,12 @@ def validate(sha, digest):
     require(re.fullmatch("[a-f0-9]{40}", sha), "Некорректный SHA")
     require(re.fullmatch("sha256:[a-f0-9]{64}", digest), "Некорректный digest")
     require(
-        REGISTRY in {"ghcr.io/fastgeus/confmanager", "cm-registry:5000/confmanager"},
+        REGISTRY
+        in {
+            "ghcr.io/fastgeus/confmanager",
+            "cm-registry:5000/confmanager",
+            "127.0.0.1:5000/confmanager",
+        },
         "Неизвестный registry",
     )
     return f"{REGISTRY}@{digest}"

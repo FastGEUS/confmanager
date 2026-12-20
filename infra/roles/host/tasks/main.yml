@@ -1,8 +1,33 @@
+- name: Проверить источник SSH до включения firewall
+  ansible.builtin.command: printenv SSH_CONNECTION
+  become: false
+  register: connection
+  changed_when: false
+  failed_when: connection.stdout.split() | first != admin_address
 - name: Установить пакеты Ubuntu
   ansible.builtin.apt:
     name: [docker.io, docker-compose-v2, openssh-server, python3, ufw, acl, python3-requests]
     update_cache: true
     cache_valid_time: 3600
+    install_recommends: false
+    lock_timeout: 240
+- name: Создать каталог конфигурации Docker на чистом узле
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+- name: Включить поддержку OCI для учебного реестра
+  ansible.builtin.copy:
+    content: '{"features":{"containerd-snapshotter":true}}'
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  when: local_oci | default(false) | bool
+  register: daemon_config
+- name: Применить настройки Docker при изменении
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
+  when: daemon_config.changed
 - name: Включить службы
   ansible.builtin.systemd_service:
     name: "{{ item }}"
@@ -22,12 +47,6 @@
     key: "{{ delivery_key }}"
     key_options: 'restrict,from="{{ admin_address }}"'
     exclusive: true
-- name: Проверить источник SSH до включения firewall
-  ansible.builtin.command: printenv SSH_CONNECTION
-  become: false
-  register: connection
-  changed_when: false
-  failed_when: connection.stdout.split() | first != admin_address
 - name: Разрешить SSH администратору
   community.general.ufw:
     rule: allow

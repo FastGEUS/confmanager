@@ -27,6 +27,7 @@
   no_log: true
   register: config
 - name: Авторизовать чтение образов
+  when: image_registry == 'ghcr.io/fastgeus/confmanager'
   community.docker.docker_login:
     registry_url: ghcr.io
     username: "{{ registry_user }}"
@@ -48,10 +49,18 @@
     argv: [python3, -m, scripts.release, "{{ image_sha }}", "{{ image_digest }}"]
     chdir: "{{ root_dir }}"
   become_user: "{{ delivery }}"
+  environment:
+    CM_REGISTRY: "{{ image_registry }}"
   when: sources.changed or config.changed or readiness.status != 200 or (version.json.revision | default('')) != image_sha
 - name: Проверить HTTP после применения
   ansible.builtin.uri:
     url: http://127.0.0.1:18080/ready
     status_code: 200
   register: result
-  failed_when: result.json.status != 'ready'
+  failed_when: result.status != 200 or (result.json.status | default('')) != 'ready'
+- name: Подтвердить ревизию после применения
+  ansible.builtin.uri:
+    url: http://127.0.0.1:18080/version
+    status_code: 200
+  register: release_version
+  failed_when: release_version.status != 200 or (release_version.json.revision | default('')) != image_sha

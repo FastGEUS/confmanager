@@ -1,3 +1,4 @@
 delivery: cmdeploy
 root_dir: /opt/cmstage
 admin_address: "{{ lookup('env', 'CM_ADMIN_IP') }}"
+image_registry: ghcr.io/fastgeus/confmanager
