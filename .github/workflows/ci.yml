@@ -48,7 +48,9 @@ jobs:
         run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh publish
       - name: Сохранить проверенный образ
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GHCR_ENABLED == 'true'
-        run: docker cp lab-ci:/tmp/image.tar image.tar
+        run: |
+          docker exec lab-ci cat /tmp/image.tar > image.tar
+          tar -tf image.tar > /dev/null
       - uses: actions/upload-artifact@v4
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GHCR_ENABLED == 'true'
         with:
