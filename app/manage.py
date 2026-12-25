@@ -3,6 +3,7 @@
 import argparse
 import os
 import secrets
+import sys
 from getpass import getpass
 from pathlib import Path
 
@@ -65,8 +66,9 @@ def main():
         from app.database import SessionLocal
 
         email = args.email or input("Email оргкомитета: ").strip()
-        password = getpass("Пароль (12–128 символов): ")
-        confirmation = getpass("Повторите пароль: ")
+        read_secret = getpass if sys.stdin.isatty() else input
+        password = read_secret("Пароль (12–128 символов): ")
+        confirmation = read_secret("Повторите пароль: ")
         if password != confirmation:
             raise SystemExit("Пароли не совпадают")
         try:
