@@ -1,0 +1,16 @@
+/tests/ @FastGEUS
+/Makefile @FastGEUS
+/pyproject.toml @FastGEUS
+/requirements*.txt @FastGEUS
+/constraints.txt @FastGEUS
+/.github/ @FastGEUS
+/ci/ @FastGEUS
+/scripts/ @FastGEUS
+/Dockerfile @FastGEUS
+/.dockerignore @FastGEUS
+/compose.yaml @FastGEUS
+/deploy/ @FastGEUS
+/app/migrations/ @FastGEUS
+/infra/ @FastGEUS
+/monitor/ @FastGEUS
+/.gitattributes @FastGEUS
