@@ -52,6 +52,10 @@ class ParticipantOut(BaseModel):
 class ApplicationCreate(InputModel):
     participant_id: int | None = Field(default=None, gt=0)
     topic: Topic
+    abstract: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)]
+        | None
+    ) = None
 
 
 class ApplicationStatusUpdate(InputModel):
@@ -84,6 +88,7 @@ class ApplicationOut(BaseModel):
     id: int
     participant_id: int
     topic: str
+    abstract: str | None
     status: ApplicationStatus
     submitted_at: datetime
     fee: FeeOut | None = None

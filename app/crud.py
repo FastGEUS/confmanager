@@ -36,7 +36,9 @@ def create_participant(db: Session, data: schemas.ParticipantCreate) -> models.P
 def create_application(db: Session, data: schemas.ApplicationCreate) -> models.Application:
     if not db.get(models.Participant, data.participant_id):
         raise HTTPException(status_code=404, detail="Participant not found")
-    application = models.Application(participant_id=data.participant_id, topic=data.topic)
+    application = models.Application(
+        participant_id=data.participant_id, topic=data.topic, abstract=data.abstract
+    )
     db.add(application)
     commit(db)
     db.refresh(application)
@@ -84,7 +86,7 @@ def mark_fee_paid(db: Session, fee_id: int) -> models.Fee:
     application = locked_application(db, fee.application_id)
     if application.status != models.ApplicationStatus.ACCEPTED:
         raise HTTPException(status_code=400, detail="Only an accepted application can be paid")
-    # Lock order is application first, then fee; repeat payment preserves paid_at.
+    # Сначала блокируем заявку, затем взнос. При повторной оплате дату не меняем.
     fee = db.scalar(
         select(models.Fee)
         .where(models.Fee.id == fee_id)

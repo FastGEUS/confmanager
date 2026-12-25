@@ -73,7 +73,14 @@ async function loadApplications() {
     const row = document.createElement("tr");
     cell(row, application.id);
     cell(row, "#" + application.participant_id);
-    cell(row, application.topic);
+    const topic = cell(row, application.topic);
+    if (application.abstract) {
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Тезисы";
+      details.append(summary, document.createTextNode(application.abstract));
+      topic.append(details);
+    }
     const statusCell = cell(row, "");
     const badge = document.createElement("span");
     badge.className = "status " + application.status;
@@ -158,7 +165,7 @@ formAction("#registration-form", async (data) => {
 });
 
 formAction("#application-form", async (data) => {
-  await api("/applications", {method: "POST", json: {topic: data.get("topic")}});
+  await api("/applications", {method: "POST", json: {topic: data.get("topic"), abstract: data.get("abstract").trim() || null}});
   $("#application-form").reset();
   await loadApplications();
   message("Заявка подана");

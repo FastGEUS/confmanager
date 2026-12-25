@@ -8,3 +8,9 @@ venv/
 *.db
 *.sqlite3
 app.env
+.coverage
+.pytest_cache/
+.ruff_cache/
+reports/
+backups/
+*.dump
