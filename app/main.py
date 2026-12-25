@@ -14,6 +14,7 @@ from app import APP_VERSION, crud, models, schemas
 from app.auth import create_access_token, verify_and_upgrade_password
 from app.database import get_db, init_db
 from app.dependencies import get_current_committee_user, get_current_user
+from app.observability import metrics, observe
 from app.web import APP_ROOT
 from app.web import router as web_router
 
@@ -29,6 +30,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="ConfManager", version=APP_VERSION, lifespan=lifespan)
 app.include_router(web_router)
+app.middleware("http")(observe)
+app.get("/metrics", include_in_schema=False)(metrics)
 app.mount("/static", StaticFiles(directory=str(APP_ROOT / "static")), name="static")
 
 
@@ -127,11 +130,15 @@ def submit_application(
 
 @app.get("/applications", response_model=list[schemas.ApplicationOut])
 def list_applications(
-    user: models.Participant = Depends(get_current_user), db: Session = Depends(get_db)
+    status: models.ApplicationStatus | None = None,
+    user: models.Participant = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
     query = select(models.Application).options(selectinload(models.Application.fee))
     if not user.is_committee:
         query = query.where(models.Application.participant_id == user.id)
+    if status is not None:
+        query = query.where(models.Application.status == status)
     return db.scalars(query.order_by(models.Application.id)).all()
 
 

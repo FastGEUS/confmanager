@@ -2,6 +2,11 @@
 # Одноразовый стенд на GitHub-hosted runner. Нет доступа к постоянной среде.
 set -euo pipefail
 base=bd3f578848b0a558e86e098cbec72c20e25a69cf
+observe=false
+if [[ "$GITHUB_REF" == refs/heads/feature/lr8-observability ]]; then
+    observe=true
+    base=0ee2221472b78134de0a0034f5c48bc997e9cca0
+fi
 stage=cmstage6
 net=cm6private
 st() { docker exec -u cmdeploy -w /opt/cmstage -e CM_REGISTRY=cm-registry:5000/confmanager "$stage" "$@"; }
@@ -25,6 +30,12 @@ for service in postgres nginx; do
     ref=$(awk -v prefix="$service:" '$1=="image:" && index($2,prefix)==1 {print $2}' compose.yaml)
     st docker pull "$ref"
 done
+if $observe; then
+    tar cf - monitor | docker exec -i -u cmdeploy "$stage" tar xf -
+    docker cp ci/observe_release.py "$stage:/opt/cmstage/observe_release.py"
+    while read -r ref; do st docker pull "$ref"; done < <(awk '$1=="image:" {print $2}' monitor/compose.yml)
+    probe() { st env CM_LAB=observation-ci python3 -u observe_release.py "$1"; }
+fi
 docker network connect "$net" "$stage"
 docker network disconnect bridge "$stage"
 docker network connect "$net" lab-ci
@@ -33,9 +44,15 @@ git archive "$base" | docker exec -i lab-ci tar xf - -C /baseline
 docker exec -w /baseline -e REVISION="$base" lab-ci sh ci/run.sh build
 docker exec lab-ci mv /work/reports/image.json /work/reports/baseline.json
 bash ci/deliver-local.sh lab-ci "$stage" "$base" "$base"
+if $observe; then probe before; fi
 docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh build
 bash ci/deliver-local.sh lab-ci "$stage" "$GITHUB_SHA" "$GITHUB_SHA"
 st cat .release.json
+echo
+if $observe; then
+    probe after
+    exit 0
+fi
 docker cp ci/check_failures.py "$stage:/opt/cmstage/check_failures.py"
 st python3 -u check_failures.py
 docker stop cm-registry

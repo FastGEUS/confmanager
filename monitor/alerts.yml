@@ -1,0 +1,9 @@
+groups:
+  - name: availability
+    rules:
+      - alert: ConfManagerUnavailable
+        expr: up{job="confmanager"} == 0 or cm_ready == 0 or absent(cm_ready)
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: 'Нет готовности {{ $labels.instance }}. Сверить /ready и журнал database_unavailable.'
