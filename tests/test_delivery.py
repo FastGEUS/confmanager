@@ -7,7 +7,7 @@ import pytest
 def test_release_version(client, monkeypatch):
     monkeypatch.setenv("BUILD_REVISION", "a" * 40)
     assert client.get("/health").headers["X-Revision"] == "a" * 40
-    assert client.get("/version").json() == {"version": "0.1.0", "revision": "a" * 40}
+    assert client.get("/version").json() == {"version": "0.8.0", "revision": "a" * 40}
 
 
 @pytest.fixture

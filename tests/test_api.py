@@ -294,7 +294,7 @@ def test_deleted_account_invalidates_existing_token(client, db, users, headers):
 def test_health_readiness_version_and_ui(client):
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/ready").json()["status"] == "ready"
-    assert client.get("/version").json()["version"] == "0.1.0"
+    assert client.get("/version").json()["version"] == "0.8.0"
     page = client.get("/")
     assert page.status_code == 200
     for name in ["login-form", "registration-form", "application-form"]:

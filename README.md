@@ -2,11 +2,13 @@
 
 Участники конференции подают заявки на доклады. Оргкомитет принимает решения, назначает взносы и отмечает оплату. Проект выполнен индивидуально по дисциплине «Методология и практики DevOps», тема 4 «Конференция».
 
-**[Исходники ЛР8](https://github.com/FastGEUS/confmanager/tree/feature/lr8-observability) · [Проверки GitHub Actions](https://github.com/FastGEUS/confmanager/actions) · [Техническое задание](docs/TZ_ConfManager.md) · [HTTP API](docs/api.md)**
+**[История выпусков](https://github.com/FastGEUS/confmanager/releases) · [Проверки GitHub Actions](https://github.com/FastGEUS/confmanager/actions) · [Техническое задание](docs/TZ_ConfManager.md) · [HTTP API](docs/api.md)**
 
 ## Лабораторные работы
 
-В `main` находятся ЛР1 и ЛР2. Работы ЛР3–8 опубликованы в отдельных ветках. Каждый следующий запрос на слияние показывает изменения относительно предыдущей работы. Название работы ведёт к инструкции соответствующей версии.
+Версия приложения в этой ветке — **0.8.0**. Таблица связывает каждый этап с его инструкцией, задачей, запросом на слияние и проверкой. В ЛР8 также исправлен [порядок проверки готовности реплик](https://github.com/FastGEUS/confmanager/pull/26).
+
+Теги в Git отмечают этапы разработки. В ранних сборках поле `version` оставалось равным `0.1.0`. Для точного сравнения двух развёрнутых сборок используйте поле `revision` ответа `/version` и digest образа.
 
 | ЛР | Инструкция | Задача | Изменения | Что проверить |
 |---|---|---|---|---|
@@ -24,7 +26,7 @@
 В отдельной копии на Linux с Python 3.12 и Make выполните команды ниже. Для тестов используется временная база SQLite.
 
 ```bash
-git clone --branch feature/lr8-observability https://github.com/FastGEUS/confmanager.git confmanager-lr8
+git clone --branch release/0.8.0 https://github.com/FastGEUS/confmanager.git confmanager-lr8
 cd confmanager-lr8
 make setup
 make verify
