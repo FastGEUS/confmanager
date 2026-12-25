@@ -1,10 +1,42 @@
 # ConfManager
 
-Учебный проект по дисциплине «Методология и практики DevOps», тема 4 «Конференция». ЛР1: учёт участников, заявок на доклады и оргвзносов. Проект выполняется индивидуально.
+Участники конференции подают заявки на доклады. Оргкомитет принимает решения, назначает взносы и отмечает оплату. Проект выполнен индивидуально по дисциплине «Методология и практики DevOps», тема 4 «Конференция».
 
-Стек: Python 3.11+, FastAPI, SQLAlchemy, SQLite, Jinja2 и JavaScript. PostgreSQL используется при развёртывании в ЛР2.
+**[Исходники ЛР8](https://github.com/FastGEUS/confmanager/tree/feature/lr8-observability) · [Проверки GitHub Actions](https://github.com/FastGEUS/confmanager/actions) · [Техническое задание](docs/TZ_ConfManager.md) · [HTTP API](docs/api.md)**
 
-## Запуск
+## Лабораторные работы
+
+В `main` находятся ЛР1 и ЛР2. Работы ЛР3–8 опубликованы в отдельных ветках. Каждый следующий запрос на слияние показывает изменения относительно предыдущей работы. Название работы ведёт к инструкции соответствующей версии.
+
+| ЛР | Инструкция | Задача | Изменения | Что проверить |
+|---|---|---|---|---|
+| 1 | [Git и правила разработки](https://github.com/FastGEUS/confmanager/blob/main/docs/git-workflow.md) | [#1](https://github.com/FastGEUS/confmanager/issues/1) | [PR #2](https://github.com/FastGEUS/confmanager/pull/2) | Разрешение конфликта и тег [v0.1.0](https://github.com/FastGEUS/confmanager/tree/v0.1.0) |
+| 2 | [Linux и PostgreSQL](https://github.com/FastGEUS/confmanager/blob/main/docs/lr2-deploy.md) | [#5](https://github.com/FastGEUS/confmanager/issues/5) | [PR #6](https://github.com/FastGEUS/confmanager/pull/6) | Две ВМ, systemd и [проверки после перезагрузки](docs/lr2-results.md) |
+| 3 | [Тесты и миграции](https://github.com/FastGEUS/confmanager/blob/feature/lr3-verification/docs/lr3.md) | [#7](https://github.com/FastGEUS/confmanager/issues/7) | [PR #8](https://github.com/FastGEUS/confmanager/pull/8) | `make verify`, резервная копия и восстановление |
+| 4 | [Docker Compose](https://github.com/FastGEUS/confmanager/blob/feature/lr4-containers/docs/lr4.md) | [#9](https://github.com/FastGEUS/confmanager/issues/9) | [PR #11](https://github.com/FastGEUS/confmanager/pull/11) | `make container-check`, две реплики за Nginx |
+| 5 | [Непрерывная интеграция](https://github.com/FastGEUS/confmanager/blob/feature/lr5-ci/docs/lr5.md) | [#10](https://github.com/FastGEUS/confmanager/issues/10) | [PR #12](https://github.com/FastGEUS/confmanager/pull/12) | [Проверки CI](https://github.com/FastGEUS/confmanager/actions/runs/50600221663) и [согласование тестов](https://github.com/FastGEUS/confmanager/pull/21) |
+| 6 | [Доставка и откат](https://github.com/FastGEUS/confmanager/blob/feature/lr6-delivery/docs/lr6.md) | [#14](https://github.com/FastGEUS/confmanager/issues/14) | [PR #15](https://github.com/FastGEUS/confmanager/pull/15) | [Два выпуска, проверка отказов и возврат версии](https://github.com/FastGEUS/confmanager/actions/runs/50629869243) |
+| 7 | [Ansible](https://github.com/FastGEUS/confmanager/blob/feature/lr7-ansible/docs/lr7.md) | [#16](https://github.com/FastGEUS/confmanager/issues/16) | [PR #17](https://github.com/FastGEUS/confmanager/pull/17) | [Проверка playbook](https://github.com/FastGEUS/confmanager/actions/runs/50634420745) и [согласование ролей](https://github.com/FastGEUS/confmanager/pull/22) |
+| 8 | [Наблюдаемость](https://github.com/FastGEUS/confmanager/blob/feature/lr8-observability/docs/lr8.md) | [#19](https://github.com/FastGEUS/confmanager/issues/19) | [PR #20](https://github.com/FastGEUS/confmanager/pull/20) | [Фильтр заявок, отказ БД и снятие тревог](https://github.com/FastGEUS/confmanager/actions/runs/50636200508) |
+
+### Как проверить последнюю учебную версию
+
+В отдельной копии на Linux с Python 3.12 и Make выполните команды ниже. Для тестов используется временная база SQLite.
+
+```bash
+git clone --branch feature/lr8-observability https://github.com/FastGEUS/confmanager.git confmanager-lr8
+cd confmanager-lr8
+make setup
+make verify
+```
+
+В [процессе CI](https://github.com/FastGEUS/confmanager/blob/feature/lr8-observability/.github/workflows/ci.yml) за проверки отвечает задание `verify`. Для демонстрации обязательного одобрения служит ветка `demo/lr5-acceptance`. Изменения тестов и инфраструктуры в PR #21 и #22 требуют независимого просмотра. Это правило действует на учебной ветке.
+
+При проверке выпуска сравните `revision` в ответе `/version` с SHA коммита. Во время отказа БД `/health` показывает, что процесс работает, а `/ready` возвращает 503 до восстановления связи с PostgreSQL.
+
+## Локальный запуск приложения
+
+Python 3.11+, FastAPI, SQLAlchemy, Jinja2 и JavaScript. Для локального запуска используется SQLite, на двух серверах ЛР2 — PostgreSQL.
 
 Из корня проекта:
 
@@ -58,7 +90,7 @@ python -m compileall -q app
 
 `git check-ignore .env confmanager.db` должен показать оба файла; `git ls-files .env confmanager.db` ничего не выводит.
 
-## Правила изменений
+## Правила изменений на этапе ЛР1–2
 
 Изменения проходят через GitHub issue → отдельную ветку → осмысленные коммиты → PR → просмотр diff → слияние. Перед PR обязательны команды и сценарии выше. При работе в одиночку проверка изменений самостоятельная и отмечается в PR.
 

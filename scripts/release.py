@@ -70,8 +70,8 @@ def activate(sha, digest):
         "SELECT version_num FROM alembic_version",
     )
     require(schema == "003", "Неверная схема БД")
-    require(request(BASE, "/health")[1]["status"] == "ok", "Ошибка health")
     wait_ready(BASE, {"app1", "app2"})
+    require(request(BASE, "/health")[1]["status"] == "ok", "Ошибка health")
     versions = [request(BASE, "/version") for _ in range(8)]
     require({name for name, _ in versions} == {"app1", "app2"}, "Нет второй реплики")
     require(all(v.get("revision") == sha for _, v in versions), "Другая версия")
