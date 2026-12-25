@@ -42,9 +42,24 @@ jobs:
         run: docker exec lab-ci sh ci/run.sh negative
       - name: Проверка контейнеров
         run: docker exec lab-ci make container-check
+      - name: Проверка Ansible
+        run: |
+          docker exec lab-ci docker exec lr-tests sh -ec 'python -m venv /tmp/infra && . /tmp/infra/bin/activate && pip install ansible==11.6.0 ansible-core==2.18.6 && ansible-playbook -i infra/hosts.yml infra/site.yml --syntax-check'
       - name: Сборка и анализ образа
         if: github.event_name != 'push' || github.ref != 'refs/heads/feature/lr6-delivery'
         run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh build
+      - name: Экспорт проверенного образа для учебной ВМ
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/feature/lr7-ansible'
+        run: |
+          docker exec lab-ci cat /tmp/image.tar > "$RUNNER_TEMP/lr7.tar"
+          tar -tf "$RUNNER_TEMP/lr7.tar" > /dev/null
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/feature/lr7-ansible'
+        with:
+          name: lr7-${{ github.sha }}
+          path: ${{ runner.temp }}/lr7.tar
+          retention-days: 1
+          if-no-files-found: error
       - name: Два выпуска в staging, проверка отказов и откат
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/lr6-delivery'
         run: bash ci/staging-check.sh
