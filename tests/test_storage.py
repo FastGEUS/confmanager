@@ -48,3 +48,17 @@ def test_upgrade_and_recovery(tmp_path, legacy):
     with closing(sqlite3.connect(restored)) as db:
         assert db.execute("SELECT topic FROM applications").fetchall() == [("Talk",)]
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+@pytest.mark.parametrize("empty", [False, True], ids=["missing", "empty"])
+def test_restore_rejects_unusable_backup(tmp_path, empty):
+    backup = tmp_path / "backup.db"
+    restored = tmp_path / "restored.db"
+    if empty:
+        backup.touch()
+
+    with pytest.raises(ValueError, match="Missing or empty database"):
+        copy_database(backup, restored)
+
+    assert not restored.exists()
+    assert backup.exists() == empty
