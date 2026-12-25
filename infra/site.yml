@@ -1,0 +1,33 @@
+- name: Подготовка выделенной ВМ ConfManager
+  hosts: all
+  become: true
+  serial: 1
+  pre_tasks:
+    - name: Проверить узел, группу и учётную запись до изменений
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in ['cm-stage', 'cm-training']
+          - ansible_hostname == inventory_hostname
+          - service_label in group_names
+          - ansible_distribution == 'Ubuntu'
+          - ansible_distribution_version == '24.04'
+          - ansible_user not in [delivery, 'root']
+          - delivery_key.startswith('ssh-ed25519 ')
+          - admin_address | length > 0
+      tags: always
+    - name: Проверить параметры выпуска без вывода секретов
+      ansible.builtin.assert:
+        that:
+          - app_password is match('^[a-f0-9]{64}$')
+          - db_password is match('^[a-f0-9]{64}$')
+          - jwt_secret is match('^[a-f0-9]{64}$')
+          - image_sha is match('^[a-f0-9]{40}$')
+          - image_digest is match('^sha256:[a-f0-9]{64}$')
+          - image_registry in ['ghcr.io/fastgeus/confmanager', '127.0.0.1:5000/confmanager']
+      no_log: true
+      tags: service
+  roles:
+    - role: host
+      tags: host
+    - role: service
+      tags: service
