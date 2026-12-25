@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/cache@v4
         with:
           path: .cache/pip
@@ -19,7 +20,7 @@ jobs:
       - name: Подготовка Docker-in-Docker
         run: |
           mkdir -p .cache/pip reports
-          echo '{"features":{"containerd-snapshotter":true}}' > "$RUNNER_TEMP/ci-daemon.json"
+          echo '{"features":{"containerd-snapshotter":true},"insecure-registries":["cm-registry:5000"]}' > "$RUNNER_TEMP/ci-daemon.json"
           docker run -d -v "$RUNNER_TEMP/ci-daemon.json:/etc/docker/daemon.json:ro" --privileged --name lab-ci -e DOCKER_TLS_CERTDIR="" \
             -v "$PWD:/work" -w /work docker:28.3.3-dind@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1 \
             dockerd --host=unix:///var/run/docker.sock
@@ -42,7 +43,11 @@ jobs:
       - name: Проверка контейнеров
         run: docker exec lab-ci make container-check
       - name: Сборка и анализ образа
+        if: github.event_name != 'push' || github.ref != 'refs/heads/feature/lr6-delivery'
         run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh build
+      - name: Два выпуска в staging, проверка отказов и откат
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/lr6-delivery'
+        run: bash ci/staging-check.sh
       - name: Публикация в тестовый registry
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: docker exec -e REVISION="$GITHUB_SHA" lab-ci sh ci/run.sh publish
@@ -100,3 +105,16 @@ jobs:
           [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$dest:$GITHUB_SHA@$digest" >> "$GITHUB_STEP_SUMMARY"
+  stage:
+    needs: registry
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.STAGE_ENABLED == 'true'
+    runs-on:
+      group: confmanager-delivery
+    permissions: {}
+    environment: staging
+    concurrency: cmstage
+    timeout-minutes: 20
+    steps:
+      - env:
+          DIGEST: ${{ needs.registry.outputs.digest }}
+        run: cd /opt/cmstage && python3 -m scripts.release "$GITHUB_SHA" "$DIGEST"

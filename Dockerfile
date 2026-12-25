@@ -7,6 +7,8 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: -c constraints.txt 
 COPY app/ app/
 ARG REVISION=local
 LABEL org.opencontainers.image.revision=$REVISION
+ENV BUILD_REVISION=$REVISION
+LABEL org.confmanager.schema="003"
 USER 10001:10001
 EXPOSE 8000
 STOPSIGNAL SIGTERM

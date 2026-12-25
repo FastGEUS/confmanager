@@ -35,6 +35,7 @@ app.mount("/static", StaticFiles(directory=str(APP_ROOT / "static")), name="stat
 @app.middleware("http")
 async def instance_header(request: Request, call_next):
     response = await call_next(request)
+    response.headers["X-Revision"] = os.getenv("BUILD_REVISION", "local")
     response.headers["X-Instance"] = os.getenv("INSTANCE_ID", "local")
     return response
 
@@ -61,7 +62,7 @@ def ready(db: Session = Depends(get_db)):
 
 @app.get("/version")
 def version():
-    return {"version": APP_VERSION}
+    return {"version": APP_VERSION, "revision": os.getenv("BUILD_REVISION", "local")}
 
 
 @app.post("/auth/login")
